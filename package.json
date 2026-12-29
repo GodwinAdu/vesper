@@ -1,0 +1,36 @@
+{
+  "name": "vesper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A quick, witty assistant that knows what's happening now. Built on Kernova",
+  "scripts": {
+    "dev": "kernova dev",
+    "build": "kernova build",
+    "start": "kernova start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "kernova deploy"
+  },
+  "dependencies": {
+    "@kernova/cli": "^1.11.2",
+    "@kernova/core": "^2.8.2",
+    "@kernova/framework": "^2.8.2",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "better-sqlite3": "^13.2.0",
+    "next": "^16.0.0",
+    "pg": "^8.22.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4",
+    "typescript": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/pg": "^8.23.1",
+    "@types/react-dom": "^19.3.0",
+    "vitest": "^5.1.2"
+  }
+}
