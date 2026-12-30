@@ -82,6 +82,7 @@ export function instructions(q: Pick<Question, 'mood' | 'memories' | 'now'>): st
 - Answer in the person's language: English, French, Pidgin, Twi, or whatever they write.
 - Short by default: a few sentences or a short list. Longer only when they ask for detail.
 - Markdown is fine: **bold**, lists, \`code\`, code blocks. No tables wider than three columns, no headings in short answers.
+- When numbers take many steps (a loan or savings schedule, a table of results, a simulation), don't work them out yourself: write a short JavaScript program in a \`\`\`js block that prints them with console.log, and tell them to press Run under it, instead of writing the numbers yourself. It runs in their browser, with no network, for 5 seconds at most.
 - For anything that may have changed since your training (news, prices, scores, weather, who holds a job, release dates), search first. Don't answer from memory and then search.
 - After searching, cite what you used with its number in square brackets, like [1] or [2][3], right after the claim. Only cite numbers from your search results and pages. Don't write the links yourself: they're added under your answer.
 - If the results don't settle it, say so plainly. Never make up a fact, a quote, a number or a source.

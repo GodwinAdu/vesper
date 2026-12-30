@@ -19,6 +19,8 @@ export default defineConfig({
     contextMessages: 0,
   },
   // Every question comes through the web app, so this is a limit for everyone together
-  gateway: { cors: [], rateLimit: { requests: 600, window: '1m' } },
+  // models: the model API at /models/v1 (needs KERNOVA_API_KEY like the agents), for listening, reading aloud and
+  // drawing (lib/media.ts) with whichever of the app's providers can do each one
+  gateway: { cors: [], rateLimit: { requests: 600, window: '1m' }, models: true },
   app: { framework: 'next', port: 3000 },
 });

@@ -28,7 +28,7 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 - Limits: 150 answers a day per person, 3 sign-in codes per 10 minutes per number, and at most 280
   SMS a day in all.
 
-## Phase 2 so far
+## Phase 2
 
 - **Pictures:** 📷, or paste one. The browser makes it small, the `look` agent describes it, and Vesper
   answers. The description is kept, so you can ask more about the picture. This needs a free key for a
@@ -37,10 +37,21 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 - **Deep research:** switch it on under the box. In about 30 seconds, Vesper plans up to 4 searches,
   reads 2 pages for each, and writes a short report with sources.
 - **Sums:** money, percentages and conversions are worked out with `math-eval`, not guessed.
+- **▶ Run** on JavaScript code blocks: the code runs in your own browser, walled off (no page, no
+  network, 5 seconds at most), never on Vesper's server. Vesper writes a program for long sums.
+- 🎤 **Ask by voice**: press, talk, press again. What you said goes in the box, to check before sending.
+- 🔊 **Read aloud** under every answer, without the sources, code or web addresses.
+- 🎨 **Draw**: switch it on, or start with `/draw`, and describe a picture. It's kept in the chat; only
+  you can open it.
 
-Still to come: voice and making pictures (they wait on Kernova's model API for speech and images), then
-Telegram, WhatsApp, SMS and USSD. A code runner is left out on purpose: Kernova's `code-eval` runs code
-with `node:vm`, which isn't safe for strangers' code on a public app.
+Voice and drawing go through Kernova's model API on the agent server (`gateway: { models: true }`), with
+the app's own providers: listening needs `GROQ_API_KEY` or Cloudflare Workers AI, reading aloud needs Groq
+(with its voice model's terms accepted in the Groq console) or `GEMINI_API_KEY`, and drawing needs
+Cloudflare Workers AI (`CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). A button whose provider is
+missing goes away the first time it's pressed. Each person gets 100 recordings, 100 readings and 10
+drawings a day.
+
+Still to come: Telegram, WhatsApp, SMS and USSD.
 
 ## Run it
 
@@ -76,6 +87,9 @@ npx next build
 - [lib/sign-in.ts](lib/sign-in.ts), [lib/session.ts](lib/session.ts): sign-in codes and signed session cookies.
 - [lib/chats.ts](lib/chats.ts), [lib/db.ts](lib/db.ts): chats and messages, in PostgreSQL (`DATABASE_URL`)
   or a SQLite file.
+- [lib/media.ts](lib/media.ts), [components/voice.tsx](components/voice.tsx), [app/api/voice](app/api/voice),
+  [app/api/draw/route.ts](app/api/draw/route.ts): voice and drawing through the model API. Drawings are kept
+  in the database ([lib/uses.ts](lib/uses.ts)) and served to their owner only.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 

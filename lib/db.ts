@@ -42,6 +42,13 @@ CREATE INDEX IF NOT EXISTS codes_phone ON codes (phone, created_at);
 CREATE TABLE IF NOT EXISTS answers (
   seq {serial}, user_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS answers_user ON answers (user_id, created_at);
+CREATE TABLE IF NOT EXISTS uses (
+  seq {serial}, user_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS uses_user ON uses (user_id, kind, created_at);
+CREATE TABLE IF NOT EXISTS drawings (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, chat_id TEXT NOT NULL, prompt TEXT NOT NULL, type TEXT NOT NULL,
+  image TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS drawings_chat ON drawings (chat_id);
 `;
 
 /** Columns added after a table was first made: added to older databases when they open */

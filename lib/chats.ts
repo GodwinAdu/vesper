@@ -32,6 +32,7 @@ export async function deleteChat(userId: string, chatId: string): Promise<boolea
   return db.transaction(async tx => {
     if (!await tx.run('DELETE FROM chats WHERE id = ? AND user_id = ?', chatId, userId)) return false;
     await tx.run('DELETE FROM messages WHERE chat_id = ?', chatId);
+    await tx.run('DELETE FROM drawings WHERE chat_id = ?', chatId);
     return true;
   });
 }
@@ -94,4 +95,5 @@ export async function endAnswer(chatId: string, text: string, mood: Mood, failed
 export const tidyCounts = () => Promise.all([
   db.run('DELETE FROM answers WHERE created_at < ?', ago(2 * 24 * 60)),
   db.run('DELETE FROM codes WHERE created_at < ?', ago(2 * 24 * 60)),
+  db.run('DELETE FROM uses WHERE created_at < ?', ago(2 * 24 * 60)),
 ]);

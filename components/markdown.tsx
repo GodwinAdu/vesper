@@ -4,8 +4,12 @@
  * nodes, and links are http or https only.
  */
 import type { ReactNode } from 'react';
+import { CodeBlock } from './code-block';
 
 type Sources = Map<number, string>;
+
+/** A drawing's line: ![what was asked for](/api/drawings/d_…) */
+export const DRAWING_LINE = /^!\[([^\]\n]*)\]\((\/api\/drawings\/d_[a-f0-9]{32})\)\s*$/;
 
 const safeHref = (url: string) => /^https?:\/\//i.test(url) ? url : null;
 
@@ -65,8 +69,10 @@ export function Markdown({ text }: { text: string }) {
       const code: string[] = [];
       i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
+      // Still being written while the answer streams: no Run until it's whole
+      const closed = i < lines.length;
       i++;
-      blocks.push(<pre key={key} className="my-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-sm leading-relaxed"><code>{code.join('\n')}</code></pre>);
+      blocks.push(<CodeBlock key={key} code={code.join('\n')} lang={fence[1]} closed={closed} />);
       continue;
     }
     if (/^\s*([-*+]|\d{1,3}[.)])\s+/.test(line)) {
@@ -81,6 +87,23 @@ export function Markdown({ text }: { text: string }) {
       );
       continue;
     }
+    // A picture Vesper drew (app/api/draw): only its own drawings' addresses, never another site's
+    const drawing = line.match(DRAWING_LINE);
+    if (drawing) {
+      blocks.push(
+        <figure key={key} className="my-3">
+          <a href={drawing[2]} target="_blank" rel="noopener">
+            <img src={drawing[2]} alt={drawing[1]} loading="lazy" className="max-h-[512px] w-auto max-w-full rounded-xl border border-line" />
+          </a>
+          <figcaption className="mt-1.5 flex gap-3 text-xs text-mist">
+            <span className="min-w-0 truncate">{drawing[1]}</span>
+            <a href={drawing[2]} download className="shrink-0 underline hover:text-text">Download</a>
+          </figcaption>
+        </figure>,
+      );
+      i++;
+      continue;
+    }
     const heading = line.match(/^#{1,4}\s+(.*)$/);
     if (heading) {
       blocks.push(<p key={key} className="mt-3 mb-1 font-semibold">{inline(heading[1], sources, key)}</p>);
@@ -89,7 +112,7 @@ export function Markdown({ text }: { text: string }) {
     }
     if (!line.trim()) { i++; continue; }
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^```/.test(lines[i]) && !/^\s*([-*+]|\d{1,3}[.)])\s+/.test(lines[i]) && !/^#{1,4}\s/.test(lines[i])) para.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^```/.test(lines[i]) && !/^\s*([-*+]|\d{1,3}[.)])\s+/.test(lines[i]) && !/^#{1,4}\s/.test(lines[i]) && !DRAWING_LINE.test(lines[i])) para.push(lines[i++]);
     blocks.push(
       <p key={key} className="my-2">
         {para.map((l, n) => <span key={n}>{n > 0 && <br />}{inline(l, sources, `${key}-${n}`)}</span>)}
