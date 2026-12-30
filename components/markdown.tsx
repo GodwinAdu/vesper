@@ -4,6 +4,7 @@
  * nodes, and links are http or https only.
  */
 import type { ReactNode } from 'react';
+import { CodeBlock } from './code-block';
 
 type Sources = Map<number, string>;
 
@@ -68,8 +69,10 @@ export function Markdown({ text }: { text: string }) {
       const code: string[] = [];
       i++;
       while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
+      // Still being written while the answer streams: no Run until it's whole
+      const closed = i < lines.length;
       i++;
-      blocks.push(<pre key={key} className="my-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-sm leading-relaxed"><code>{code.join('\n')}</code></pre>);
+      blocks.push(<CodeBlock key={key} code={code.join('\n')} lang={fence[1]} closed={closed} />);
       continue;
     }
     if (/^\s*([-*+]|\d{1,3}[.)])\s+/.test(line)) {
