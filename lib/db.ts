@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS events_seen (
   id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS telegram_updates (
   update_id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shares (
+  token TEXT PRIMARY KEY, chat_id TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, upto_seq INTEGER NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 `;
 
 /** Columns added after a table was first made: added to older databases when they open */
