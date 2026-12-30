@@ -2,8 +2,9 @@
  * Who a Telegram account is in Vesper: the person with the phone number Telegram confirmed when they
  * shared their contact, so their chats and memory are the same on the web and on Telegram.
  */
-import { db, newId, now } from '../db';
+import { db, now } from '../db';
 import { phoneNumber } from '../sign-in';
+import { userForPhone } from '../users';
 import type { User } from '../session';
 import { isMood } from '../vesper';
 
@@ -24,12 +25,11 @@ export async function linkOf(telegramId: number): Promise<Link | null> {
 export async function linkByPhone(telegramId: number, rawPhone: string): Promise<User | null> {
   const phone = phoneNumber(rawPhone.startsWith('+') ? rawPhone : `+${rawPhone}`);
   if (!phone) return null;
-  await db.run('INSERT INTO users (id, phone, created_at, seen_at) VALUES (?, ?, ?, ?) ON CONFLICT (phone) DO UPDATE SET seen_at = excluded.seen_at', newId('u'), phone, now(), now());
-  const user = await db.get<{ id: string; phone: string; name: string; mood: string }>('SELECT id, phone, name, mood FROM users WHERE phone = ?', phone);
+  const user = await userForPhone(phone);
   await db.run(
     'INSERT INTO telegram_links (telegram_id, user_id, chat_id, created_at) VALUES (?, ?, NULL, ?) ON CONFLICT (telegram_id) DO UPDATE SET user_id = excluded.user_id, chat_id = NULL',
-    String(telegramId), user!.id, now());
-  return { id: user!.id, phone: user!.phone, name: user!.name, mood: isMood(user!.mood) ? user!.mood : 'fun' };
+    String(telegramId), user.id, now());
+  return user;
 }
 
 export const unlink = (telegramId: number) => db.run('DELETE FROM telegram_links WHERE telegram_id = ?', String(telegramId));
