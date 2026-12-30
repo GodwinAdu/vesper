@@ -3,7 +3,7 @@
  * of the answer, and what it's doing meanwhile. The conversation is kept by the web app, so Kernova
  * keeps none (store: false); what Vesper remembers is kept by Kernova, for this user alone.
  */
-import type { ChatLine, Mood } from './vesper';
+import type { Channel, ChatLine, Mood } from './vesper';
 
 export type AgentEvent = { kind: 'text'; text: string } | { kind: 'status'; text: string } | { kind: 'error'; message: string };
 
@@ -65,6 +65,7 @@ export interface Ask {
   kind?: 'answer' | 'research';
   /** What a picture sent with the question shows */
   picture?: string;
+  channel?: Channel;
 }
 
 export async function* askVesper(input: Ask): AsyncGenerator<AgentEvent> {
@@ -75,7 +76,7 @@ export async function* askVesper(input: Ask): AsyncGenerator<AgentEvent> {
     body: JSON.stringify({
       input: input.question,
       user: { id: input.userId },
-      context: { history: input.history, mood: input.mood, ...(input.picture && { picture: input.picture }) },
+      context: { history: input.history, mood: input.mood, ...(input.picture && { picture: input.picture }), ...(input.channel && { channel: input.channel }) },
       store: false,
     }),
     signal: input.signal,

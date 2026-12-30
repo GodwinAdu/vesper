@@ -96,4 +96,5 @@ export const tidyCounts = () => Promise.all([
   db.run('DELETE FROM answers WHERE created_at < ?', ago(2 * 24 * 60)),
   db.run('DELETE FROM codes WHERE created_at < ?', ago(2 * 24 * 60)),
   db.run('DELETE FROM uses WHERE created_at < ?', ago(2 * 24 * 60)),
+  db.run('DELETE FROM telegram_updates WHERE created_at < ?', ago(2 * 24 * 60)),
 ]);

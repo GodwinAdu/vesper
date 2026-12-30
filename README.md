@@ -51,7 +51,20 @@ Cloudflare Workers AI (`CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). A bu
 missing goes away the first time it's pressed. Each person gets 100 recordings, 100 readings and 10
 drawings a day.
 
-Still to come: Telegram, WhatsApp, SMS and USSD.
+## Telegram
+
+Message the bot and share your phone number once (Telegram confirms it's yours): you're the same person
+as on the web, with the same chats and memory. Text, 📷 photos and 🎤 voice notes are questions;
+`/draw`, `/research`, `/new`, `/mood fun|straight`, `/help` and `/stop` do the rest. Groups are ignored,
+since everyone in one would share one person's chats.
+
+1. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and put the token in `TELEGRAM_BOT_TOKEN`.
+2. Deployed: `npm run telegram -- hook https://<your app>`. Telegram then posts to `/api/telegram`, with
+   a secret made from the token, so nobody else can.
+3. While developing (no public address): `npm run telegram -- poll http://localhost:3000` fetches
+   messages and hands them to the app. It turns the webhook off; run `hook` again after.
+
+Still to come: WhatsApp, SMS and USSD.
 
 ## Run it
 
@@ -90,6 +103,8 @@ npx next build
 - [lib/media.ts](lib/media.ts), [components/voice.tsx](components/voice.tsx), [app/api/voice](app/api/voice),
   [app/api/draw/route.ts](app/api/draw/route.ts): voice and drawing through the model API. Drawings are kept
   in the database ([lib/uses.ts](lib/uses.ts)) and served to their owner only.
+- [lib/telegram/](lib/telegram), [app/api/telegram/route.ts](app/api/telegram/route.ts): the Telegram channel. The
+  webhook answers at once and handles the update after (`after()`), through the same agents and chats.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 

@@ -1,6 +1,6 @@
 /** What Vesper's agents share: the question from a request, Kernova's tools, and the models to fall back on */
 import type { AgentContext } from '@kernova/framework';
-import { clip, isMood, type ChatLine, type Question } from './vesper';
+import { clip, isChannel, isMood, type ChatLine, type Question } from './vesper';
 
 /** Another free profile when a call fails: a model's broken tool call shouldn't end the answer */
 export const fallbackModels = () =>
@@ -15,5 +15,6 @@ export function questionOf(ctx: AgentContext): Question {
   if (!ctx.user?.id) throw new Error('Whose question? Send user.id');
   const history = Array.isArray(ctx.data.history) ? (ctx.data.history as ChatLine[]) : [];
   const picture = typeof ctx.data.picture === 'string' && ctx.data.picture.trim() ? clip(ctx.data.picture.trim(), 2000) : undefined;
-  return { question: ctx.input, history, mood: isMood(ctx.data.mood) ? ctx.data.mood : 'fun', memories: ctx.memories, now: new Date(), picture };
+  const channel = isChannel(ctx.data.channel) ? ctx.data.channel : 'web';
+  return { question: ctx.input, history, mood: isMood(ctx.data.mood) ? ctx.data.mood : 'fun', memories: ctx.memories, now: new Date(), picture, channel };
 }
