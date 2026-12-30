@@ -97,4 +97,6 @@ export const tidyCounts = () => Promise.all([
   db.run('DELETE FROM codes WHERE created_at < ?', ago(2 * 24 * 60)),
   db.run('DELETE FROM uses WHERE created_at < ?', ago(2 * 24 * 60)),
   db.run('DELETE FROM telegram_updates WHERE created_at < ?', ago(2 * 24 * 60)),
+  // Kernova retries an event for 3 days
+  db.run('DELETE FROM events_seen WHERE created_at < ?', ago(4 * 24 * 60)),
 ]);

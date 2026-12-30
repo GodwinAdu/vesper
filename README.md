@@ -80,7 +80,14 @@ with the site it came from. It's also kept as a chat, for when they sign in on t
 
 There's no SMS channel for typed questions: Kernova Messages sends SMS but can't receive them yet.
 
-Still to come: WhatsApp.
+## WhatsApp
+
+Once the business's number is connected in Kernova's WhatsApp tab, people write to it and Vesper answers,
+as the person with that number (WhatsApp vouches for it): the same chats and memory as on the web.
+Questions, `research …`, `new`, `mood fun|straight` and `help`. Kernova passes on words only and can't
+send pictures yet, so photos, voice notes and drawing stay on the web and Telegram.
+
+WhatsApp opens on Kernova once Meta has approved Kernova as a Tech Provider; Vesper is ready for it.
 
 ## Run it
 
@@ -122,10 +129,45 @@ npx next build
 - [lib/telegram/](lib/telegram), [app/api/telegram/route.ts](app/api/telegram/route.ts): the Telegram channel. The
   webhook answers at once and handles the update after (`after()`), through the same agents and chats.
 - [lib/ussd.ts](lib/ussd.ts), [app/ussd/route.ts](app/ussd/route.ts): the USSD menu and the SMS answers.
+- [lib/whatsapp.ts](lib/whatsapp.ts), [app/api/kernova/whatsapp/route.ts](app/api/kernova/whatsapp/route.ts):
+  WhatsApp, from Kernova's signed events.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 
 ## Deploy on Kernova Cloud
 
-Set `SESSION_SECRET` (32 random characters or more) and `DATABASE_URL`. Kernova Cloud sets
-`KERNOVA_APP_KEY` and `KERNOVA_MESSAGES_URL` itself, so sign-in codes go out by SMS.
+`kernova start` runs the web app and the agent server together. The agent server listens only inside
+the app (`KERNOVA_URL` is `http://localhost:4555`), so people reach Vesper through the web app's sign-in
+and limits, never the agents directly.
+
+1. **The project.** New project from the GitHub repository. The build should be `npm run build` and the
+   start `npm start` (`kernova start`, the web app and the agents): the first lines of the build log say
+   which commands Kernova chose. If they differ, set these two in the project's settings.
+2. **The database** comes by itself: Vesper uses `pg`, so Kernova gives it its own Postgres and sets
+   `DATABASE_URL` ([Databases](https://www.kernovacloud.com/docs/databases)). Vesper makes its tables
+   when it starts, and refuses to start in production without one.
+3. **Settings** (Environment variables):
+
+   | Name | Why | Needed |
+   | --- | --- | --- |
+   | `SESSION_SECRET` | Signs sign-in sessions: 32 random characters or more | Yes |
+   | `KERNOVA_API_KEY` | Any long random text: the agent server then answers only the web app | Yes |
+   | `GROQ_API_KEY` | Fast free answers, and listening to voice | Recommended |
+   | `GEMINI_API_KEY` | Seeing pictures, and reading answers aloud | For 📷 and 🔊 |
+   | `CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Drawing | For 🎨 |
+   | `TELEGRAM_BOT_TOKEN` | The Telegram bot | For Telegram |
+
+   For reading aloud with Groq instead of Gemini, accept the terms of `canopylabs/orpheus-v1-english` in
+   the Groq console.
+4. **SMS** (Messages tab): **Turn on SMS** and buy a little credit. Sign-in codes, and USSD answers, go
+   by SMS. Kernova then sets `KERNOVA_APP_KEY` and `KERNOVA_MESSAGES_URL` itself.
+5. **Deploy**, sign in on the web with your number, and ask something.
+6. **Telegram:** `npm run telegram -- hook https://<the app's address>` from your computer, with the
+   same `TELEGRAM_BOT_TOKEN` in `.env.local`. Then message the bot.
+7. **USSD** (USSD tab, Pro): **Turn on**. It also turns on Always on. Try the menu in the tab's
+   simulator; real phones can dial it once Kernova's code opens.
+8. **WhatsApp** (WhatsApp tab), once Meta has approved Kernova: connect the number. Events come to
+   `/api/kernova/whatsapp`, the default path. **Check the app gets events** should say all's well.
+
+Limits a person a day, all changeable: 150 answers, 100 recordings, 100 readings aloud, 10 drawings,
+and 5 USSD answers by SMS (200 for everyone). See [.env.example](.env.example).

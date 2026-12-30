@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS drawings (
 CREATE INDEX IF NOT EXISTS drawings_chat ON drawings (chat_id);
 CREATE TABLE IF NOT EXISTS telegram_links (
   telegram_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, chat_id TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS whatsapp_chats (
+  user_id TEXT PRIMARY KEY, chat_id TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events_seen (
+  id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS telegram_updates (
   update_id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 `;
