@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { chooseMood, signOut } from '@/lib/actions';
-import { Markdown } from './markdown';
+import { DRAWING_LINE, Markdown } from './markdown';
 import { Star } from './star';
+import { MicButton, ReadAloud } from './voice';
 
 type Mood = 'fun' | 'straight';
 interface Chat { id: string; title: string; updated_at: string }
@@ -44,6 +45,8 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [menu, setMenu] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [draws, setDraws] = useState(true);
   const stop = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -76,9 +79,45 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** A picture from a description, kept in the chat like an answer (app/api/draw) */
+  async function drawPicture(prompt: string) {
+    setDraft('');
+    setError('');
+    setBusy(true);
+    setStatus('Drawing');
+    const answerId = `a${Date.now()}`;
+    setLines(l => [...l, { id: `q${Date.now()}`, role: 'user', text: `🎨 Draw: ${prompt}` }, { id: answerId, role: 'assistant', text: '' }]);
+    try {
+      const res = await fetch('/api/draw', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chatId, prompt, mood }),
+      });
+      const data = await res.json().catch(() => ({})) as { chat?: { id: string }; text?: string; error?: string };
+      if (res.status === 401) location.href = '/login';
+      if (data.chat) {
+        setChatId(data.chat.id);
+        history.replaceState(null, '', `/?c=${data.chat.id}`);
+      }
+      if (res.status === 501) { setDrawing(false); setDraws(false); }
+      if (!res.ok || !data.text) throw new Error(data.error || "Vesper couldn't draw that. Try again.");
+      setLines(l => l.map(line => (line.id === answerId ? { ...line, text: data.text! } : line)));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLines(l => l.filter(line => line.id !== answerId || line.text));
+      setBusy(false);
+      setStatus('');
+      void refreshChats();
+      input.current?.focus();
+    }
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
+    const draw = text.match(/^\/draw\s+([\s\S]+)/i);
+    if (drawing || draw) return drawPicture(draw ? draw[1].trim() : text);
     setDraft('');
     setError('');
     setBusy(true);
@@ -205,6 +244,9 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
                         <Star className="mt-1 size-5 shrink-0 text-star" />
                         <div className="min-w-0 flex-1 leading-relaxed">
                           {line.text ? <Markdown text={line.text} /> : null}
+                          {line.text && !(busy && line === lines[lines.length - 1]) && !DRAWING_LINE.test(line.text.trim()) && (
+                            <ReadAloud text={line.text} onError={setError} />
+                          )}
                           {line.failed && <p className="text-sm text-bad">This answer didn't finish.</p>}
                         </div>
                       </>
@@ -223,11 +265,17 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
         <form onSubmit={submit} className="mx-auto w-full max-w-3xl px-4 pb-4">
           <div className="flex items-end gap-2 rounded-2xl border border-line bg-dusk p-2 focus-within:border-star/60">
             <textarea ref={input} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onKey} rows={1} maxLength={4000}
-              placeholder="Ask anything" aria-label="Your question"
+              placeholder={drawing ? 'Describe a picture' : 'Ask anything'} aria-label={drawing ? 'The picture to draw' : 'Your question'}
               className="max-h-48 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 outline-none placeholder:text-mist/60" style={{ fieldSizing: 'content' } as React.CSSProperties} autoFocus />
+            {draws && (
+              <button type="button" onClick={() => setDrawing(d => !d)} aria-pressed={drawing} title="Draw a picture" aria-label="Draw a picture"
+                className={`button-quiet ${drawing ? 'border-star/60 text-star' : ''}`}>🎨</button>
+            )}
+            <MicButton disabled={busy} onError={setError}
+              onText={text => { setDraft(d => (d.trim() ? `${d.trimEnd()} ${text}` : text)); input.current?.focus(); }} />
             {busy
               ? <button type="button" className="button-quiet" onClick={() => stop.current?.abort()}>■ Stop</button>
-              : <button className="button" disabled={!draft.trim()} aria-label="Send">Send</button>}
+              : <button className="button" disabled={!draft.trim()} aria-label={drawing ? 'Draw' : 'Send'}>{drawing ? 'Draw' : 'Send'}</button>}
           </div>
           <p className="mt-2 text-center text-xs text-mist/70">Vesper can be wrong. Check the sources for anything important.</p>
         </form>
