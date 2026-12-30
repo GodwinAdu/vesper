@@ -1,11 +1,14 @@
 'use server';
-/** What the pages do on the server: sign in and out, choose the mood, forget a memory */
+/** What the pages do on the server: sign in and out, choose the mood, forget a memory, set up the briefing */
+import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { isBriefingChannel, makeBriefing, saveBriefing, topicsOf } from './briefings';
 import { db } from './db';
 import { forget } from './memory';
 import { endSession, requireUser, startSession } from './session';
 import { checkCode, phoneNumber, sendCode, SignInError } from './sign-in';
+import { takeUse } from './uses';
 import { isMood } from './vesper';
 
 export interface CodeState { phone?: string; shownCode?: string; error?: string }
@@ -51,4 +54,27 @@ export async function forgetMemory(form: FormData): Promise<void> {
   const user = await requireUser();
   await forget(user.id, String(form.get('id') ?? ''));
   revalidatePath('/memory');
+}
+
+export interface BriefingState { saved?: boolean; tried?: boolean; error?: string }
+
+export async function saveBriefingForm(_state: BriefingState, form: FormData): Promise<BriefingState> {
+  const user = await requireUser();
+  const topics = topicsOf(String(form.get('topics') ?? ''));
+  const hour = Number(form.get('hour'));
+  const channel = form.get('channel');
+  const active = form.get('active') === 'on';
+  if (active && !topics.length) return { error: 'Write at least one topic, like "cocoa prices" or "Black Stars".' };
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return { error: 'Choose an hour.' };
+  if (!isBriefingChannel(channel)) return { error: 'Choose where it goes.' };
+  await saveBriefing(user.id, { topics, hour, channel, active });
+  revalidatePath('/briefing');
+  if (form.get('try') === 'now') {
+    if (!topics.length) return { error: 'Write at least one topic first.' };
+    const full = await takeUse(user.id, 'briefing-now');
+    if (full) return { saved: true, error: full };
+    after(async () => { try { await makeBriefing(user.id); } catch (err) { console.error('[vesper] briefing now:', (err as Error).message); } });
+    return { saved: true, tried: true };
+  }
+  return { saved: true };
 }

@@ -40,7 +40,7 @@ export async function firstTime(eventId: string): Promise<boolean> {
   return await db.run('INSERT INTO events_seen (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING', `wa:${eventId}`, now()) > 0;
 }
 
-async function send(to: string, text: string) {
+export async function sendWhatsApp(to: string, text: string) {
   if (!messagesReady()) {
     console.log(`[vesper] WhatsApp to ${to.slice(0, 6)}…${to.slice(-2)}: ${text}`);
     return;
@@ -102,7 +102,7 @@ export async function handleEvent(event: WhatsAppEvent): Promise<void> {
   if (!phone) return;
   const text = (event.message?.text ?? '').trim();
   if (!text) {
-    await send(phone, "I can only read words here. Send photos and voice notes on the web or on Telegram, or write your question.");
+    await sendWhatsApp(phone, "I can only read words here. Send photos and voice notes on the web or on Telegram, or write your question.");
     return;
   }
   const user = await userForPhone(phone);
@@ -110,23 +110,23 @@ export async function handleEvent(event: WhatsAppEvent): Promise<void> {
   const [first, ...rest] = words.split(/\s+/);
   const arg = rest.join(' ').trim();
   switch (first.toLowerCase()) {
-    case 'help': case 'start': if (!arg) { await send(phone, HELP); return; } break;
-    case 'new': if (!arg) { await setChat(user.id, null); await send(phone, 'New chat. What would you like to know?'); return; } break;
+    case 'help': case 'start': if (!arg) { await sendWhatsApp(phone, HELP); return; } break;
+    case 'new': if (!arg) { await setChat(user.id, null); await sendWhatsApp(phone, 'New chat. What would you like to know?'); return; } break;
     case 'mood':
       if (arg === 'fun' || arg === 'straight') {
         await db.run('UPDATE users SET mood = ? WHERE id = ?', arg, user.id);
-        await send(phone, arg === 'fun' ? '✦ Fun it is.' : 'Straight it is.');
+        await sendWhatsApp(phone, arg === 'fun' ? '✦ Fun it is.' : 'Straight it is.');
         return;
       }
       break;
     case 'research': if (arg) { await answer(phone, user, arg, 'research'); return; } break;
-    case 'draw': await send(phone, "I can't send pictures on WhatsApp yet. Ask me to draw on the web or on Telegram."); return;
+    case 'draw': await sendWhatsApp(phone, "I can't send pictures on WhatsApp yet. Ask me to draw on the web or on Telegram."); return;
   }
   await answer(phone, user, text, 'answer');
 }
 
 async function answer(phone: string, user: User, question: string, kind: Kind) {
-  if (question.length > MOST_QUESTION) { await send(phone, `Keep it under ${MOST_QUESTION} characters.`); return; }
+  if (question.length > MOST_QUESTION) { await sendWhatsApp(phone, `Keep it under ${MOST_QUESTION} characters.`); return; }
   let started;
   try {
     const chatId = await chatOf(user.id);
@@ -138,10 +138,10 @@ async function answer(phone: string, user: User, question: string, kind: Kind) {
     }
     if (started.created) await setChat(user.id, started.chat.id);
   } catch (err) {
-    if (err instanceof ChatError) { await send(phone, err.message); return; }
+    if (err instanceof ChatError) { await sendWhatsApp(phone, err.message); return; }
     throw err;
   }
-  if (kind === 'research') await send(phone, 'Researching: a few searches and pages, about a minute.');
+  if (kind === 'research') await sendWhatsApp(phone, 'Researching: a few searches and pages, about a minute.');
   let written = '';
   let failure = '';
   try {
@@ -156,6 +156,6 @@ async function answer(phone: string, user: User, question: string, kind: Kind) {
   } finally {
     await endAnswer(started.chat.id, written, user.mood, Boolean(failure) && !written, kind).catch(err => console.error('[vesper] keeping the answer:', err.message));
   }
-  if (written) for (const piece of pieces(whatsappText(written))) await send(phone, piece);
-  if (failure) await send(phone, friendly(failure));
+  if (written) for (const piece of pieces(whatsappText(written))) await sendWhatsApp(phone, piece);
+  if (failure) await sendWhatsApp(phone, friendly(failure));
 }

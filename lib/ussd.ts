@@ -91,7 +91,7 @@ async function answerBySms(userId: string, phone: string, mood: 'fun' | 'straigh
     started = await beginAnswer(userId, undefined, question, mood);
   } catch (err) {
     if (!(err instanceof ChatError)) throw err;
-    await sms(phone, err.message);
+    await sendSms(phone, err.message);
     return;
   }
   const { chat, history } = started;
@@ -106,10 +106,10 @@ async function answerBySms(userId: string, phone: string, mood: 'fun' | 'straigh
   } finally {
     await endAnswer(chat.id, text, mood, failed && !text).catch(err => console.error('[vesper] keeping the answer:', err.message));
   }
-  await sms(phone, text ? smsText(text) : "Vesper couldn't find that out right now. Dial again in a while.");
+  await sendSms(phone, text ? smsText(text) : "Vesper couldn't find that out right now. Dial again in a while.");
 }
 
-async function sms(to: string, text: string) {
+export async function sendSms(to: string, text: string) {
   if (!messagesReady()) {
     // Developing without Kernova Messages: the SMS is shown here instead
     console.log(`[vesper] SMS to ${to.slice(0, 6)}…${to.slice(-2)}: ${text}`);

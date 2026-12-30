@@ -242,6 +242,7 @@ export function ChatApp({ phone, startMood, startChats, sees }: { phone: string;
           ))}
         </nav>
         <div className="space-y-1 border-t border-line p-3 text-sm">
+          <Link href="/briefing" className="block rounded-lg px-3 py-2 hover:bg-haze">☀️ Daily briefing</Link>
           <Link href="/memory" className="block rounded-lg px-3 py-2 hover:bg-haze">What Vesper remembers</Link>
           <form action={signOut}>
             <button className="w-full rounded-lg px-3 py-2 text-left text-mist hover:bg-haze">Sign out <span className="text-xs">({phone})</span></button>

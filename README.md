@@ -57,6 +57,18 @@ drawings a day.
 then, its pictures and drawings included, never what Vesper remembers. **Update it** brings the same link
 up to date; **Stop sharing**, or deleting the chat, ends it. Shared pages are kept out of search engines.
 
+## Daily briefing
+
+**☀️ Daily briefing** in the sidebar: up to five topics, an hour (Ghana time, GMT), and where it goes:
+Telegram (once linked), WhatsApp (only within 24 hours of the person's last message there, as WhatsApp
+allows), SMS (a short version), or only the chats. Each briefing is also kept as a chat. **Save and try it
+now** makes one at once (twice a day).
+
+Kernova's cron calls `/api/briefings/run` every hour ([kernova.json](kernova.json)). That call isn't
+signed, so the route can only make briefings that are due and not made today, each claimed in the
+database first. One that gets no answer (a busy model) is tried again at the next two runs. SMS briefings
+use message credit: at most two a day for a person and 100 for everyone.
+
 ## Telegram
 
 Message the bot and share your phone number once (Telegram confirms it's yours): you're the same person
@@ -137,6 +149,8 @@ npx next build
 - [lib/ussd.ts](lib/ussd.ts), [app/ussd/route.ts](app/ussd/route.ts): the USSD menu and the SMS answers.
 - [lib/whatsapp.ts](lib/whatsapp.ts), [app/api/kernova/whatsapp/route.ts](app/api/kernova/whatsapp/route.ts):
   WhatsApp, from Kernova's signed events.
+- [lib/briefings.ts](lib/briefings.ts), [app/api/briefings/run/route.ts](app/api/briefings/run/route.ts),
+  [app/briefing/page.tsx](app/briefing/page.tsx): the daily briefing, run by Kernova's cron.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 
@@ -174,6 +188,10 @@ and limits, never the agents directly.
    simulator; real phones can dial it once Kernova's code opens.
 8. **WhatsApp** (WhatsApp tab), once Meta has approved Kernova: connect the number. Events come to
    `/api/kernova/whatsapp`, the default path. **Check the app gets events** should say all's well.
+9. **Daily briefings** need nothing more: Kernova reads the hourly cron from [kernova.json](kernova.json).
+   After the deploy, **Scheduled jobs** (the **Automations** or **Cron jobs** tab) should list
+   `/api/briefings/run`; **Run now** there makes any briefings that are due.
 
 Limits a person a day, all changeable: 150 answers, 100 recordings, 100 readings aloud, 10 drawings,
-and 5 USSD answers by SMS (200 for everyone). See [.env.example](.env.example).
+5 USSD answers by SMS (200 for everyone), 2 briefings by SMS (100 for everyone) and 2 "try it now"
+briefings. See [.env.example](.env.example).
