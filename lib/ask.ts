@@ -42,14 +42,40 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> 
   if (rest) yield rest;
 }
 
-export async function* askVesper(input: { userId: string; question: string; history: ChatLine[]; mood: Mood; signal: AbortSignal }): AsyncGenerator<AgentEvent> {
-  const res = await fetch(`${agentUrl()}/agents/vesper/stream`, {
+/** Keys of the free providers with vision models (Kernova's free list): without one, Vesper can't see */
+const VISION_KEYS = ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'ZAI_API_KEY', 'CLOUDFLARE_AI_API_TOKEN', 'CEREBRAS_API_KEY'];
+export const canSee = () => Boolean(process.env.VESPER_VISION_MODELS) || VISION_KEYS.some(k => process.env[k]);
+
+/** What a picture shows, from the `look` agent (agents/look.agent.ts) */
+export async function lookAt(input: { userId: string; image: string; question: string; signal: AbortSignal }): Promise<string> {
+  const res = await fetch(`${agentUrl()}/agents/look`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...agentHeaders() },
+    body: JSON.stringify({ input: input.question || 'What is this?', user: { id: input.userId }, context: { image: input.image }, store: false }),
+    signal: input.signal,
+  });
+  const data = await res.json().catch(() => ({})) as { content?: string; status?: string; error?: string };
+  if (!res.ok || data.status === 'failed' || !data.content?.trim()) throw new Error(data.error || data.content || `The look agent answered ${res.status}`);
+  return data.content.trim();
+}
+
+export interface Ask {
+  userId: string; question: string; history: ChatLine[]; mood: Mood; signal: AbortSignal;
+  /** research: the Research agent's report instead of an answer */
+  kind?: 'answer' | 'research';
+  /** What a picture sent with the question shows */
+  picture?: string;
+}
+
+export async function* askVesper(input: Ask): AsyncGenerator<AgentEvent> {
+  const agent = input.kind === 'research' ? 'research' : 'vesper';
+  const res = await fetch(`${agentUrl()}/agents/${agent}/stream`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...agentHeaders() },
     body: JSON.stringify({
       input: input.question,
       user: { id: input.userId },
-      context: { history: input.history, mood: input.mood },
+      context: { history: input.history, mood: input.mood, ...(input.picture && { picture: input.picture }) },
       store: false,
     }),
     signal: input.signal,

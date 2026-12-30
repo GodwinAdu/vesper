@@ -14,6 +14,9 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 | Remembers facts about each person, and forgets them on request | memory, kept per user |
 | Streams the answer and shows what it's doing ("Searching the web: …") | agent streaming and status events |
 | Signs people in with a code by SMS | Kernova Messages (`/otp/send`, `/otp/check`) |
+| Looks at pictures people send | free vision models (`free:vision`), in a second agent |
+| Deep research: several searches, the best pages, one cited report | a third agent with a longer time limit, and the same free tools |
+| Works out sums exactly | built-in `math-eval` tool |
 
 ## What's in phase 1
 
@@ -25,7 +28,19 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 - Limits: 150 answers a day per person, 3 sign-in codes per 10 minutes per number, and at most 280
   SMS a day in all.
 
-Next phases add images and voice, deep research, then Telegram, WhatsApp, SMS and USSD.
+## Phase 2 so far
+
+- **Pictures:** 📷, or paste one. The browser makes it small, the `look` agent describes it, and Vesper
+  answers. The description is kept, so you can ask more about the picture. This needs a free key for a
+  provider with vision models; `GEMINI_API_KEY` (Google AI Studio) is the quickest. Without one, the
+  button doesn't show.
+- **Deep research:** switch it on under the box. In about 30 seconds, Vesper plans up to 4 searches,
+  reads 2 pages for each, and writes a short report with sources.
+- **Sums:** money, percentages and conversions are worked out with `math-eval`, not guessed.
+
+Still to come: voice and making pictures (they wait on Kernova's model API for speech and images), then
+Telegram, WhatsApp, SMS and USSD. A code runner is left out on purpose: Kernova's `code-eval` runs code
+with `node:vm`, which isn't safe for strangers' code on a public app.
 
 ## Run it
 
@@ -52,6 +67,8 @@ npx next build
 ## How it's built
 
 - [agents/vesper.agent.ts](agents/vesper.agent.ts): the Kernova agent. It hands the request to `answer()`.
+- [agents/look.agent.ts](agents/look.agent.ts), [lib/look.ts](lib/look.ts): describes pictures.
+- [agents/research.agent.ts](agents/research.agent.ts), [lib/research.ts](lib/research.ts): deep research.
 - [lib/vesper.ts](lib/vesper.ts): the answering loop. It has the tools, the instructions, the citations,
   the fallback models and the search limit.
 - [app/api/chat/route.ts](app/api/chat/route.ts): the web app's chat route. It saves the chat, calls the

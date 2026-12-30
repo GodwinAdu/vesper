@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChatApp } from '@/components/chat-app';
 import { Star } from '@/components/star';
+import { canSee } from '@/lib/ask';
 import { listChats } from '@/lib/chats';
 import { currentUser } from '@/lib/session';
 
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const user = await currentUser();
-  if (user) return <ChatApp phone={user.phone} startMood={user.mood} startChats={await listChats(user.id)} />;
+  if (user) return <ChatApp phone={user.phone} startMood={user.mood} startChats={await listChats(user.id)} sees={canSee()} />;
   return (
     <main className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
       <Star className="size-14 text-star twinkle" />
