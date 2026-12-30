@@ -51,6 +51,12 @@ Cloudflare Workers AI (`CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). A bu
 missing goes away the first time it's pressed. Each person gets 100 recordings, 100 readings and 10
 drawings a day.
 
+## Sharing a chat
+
+**↗ Share** in a chat's header makes a link anyone can read without signing in: the chat as it was
+then, its pictures and drawings included, never what Vesper remembers. **Update it** brings the same link
+up to date; **Stop sharing**, or deleting the chat, ends it. Shared pages are kept out of search engines.
+
 ## Telegram
 
 Message the bot and share your phone number once (Telegram confirms it's yours): you're the same person
@@ -122,6 +128,7 @@ npx next build
 - [lib/telegram/](lib/telegram), [app/api/telegram/route.ts](app/api/telegram/route.ts): the Telegram channel. The
   webhook answers at once and handles the update after (`after()`), through the same agents and chats.
 - [lib/ussd.ts](lib/ussd.ts), [app/ussd/route.ts](app/ussd/route.ts): the USSD menu and the SMS answers.
+- [lib/shares.ts](lib/shares.ts), [app/s/[token]/page.tsx](app/s/[token]/page.tsx): chats shared by link.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 

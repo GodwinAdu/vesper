@@ -33,6 +33,7 @@ export async function deleteChat(userId: string, chatId: string): Promise<boolea
     if (!await tx.run('DELETE FROM chats WHERE id = ? AND user_id = ?', chatId, userId)) return false;
     await tx.run('DELETE FROM messages WHERE chat_id = ?', chatId);
     await tx.run('DELETE FROM drawings WHERE chat_id = ?', chatId);
+    await tx.run('DELETE FROM shares WHERE chat_id = ?', chatId);
     return true;
   });
 }

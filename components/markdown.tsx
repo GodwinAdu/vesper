@@ -55,7 +55,8 @@ export function inline(text: string, sources: Sources, key = 'i'): ReactNode[] {
   return out;
 }
 
-export function Markdown({ text }: { text: string }) {
+/** share: a shared chat's token, so its readers can open the drawings in it */
+export function Markdown({ text, share }: { text: string; share?: string }) {
   const sources = sourcesOf(text);
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -90,14 +91,15 @@ export function Markdown({ text }: { text: string }) {
     // A picture Vesper drew (app/api/draw): only its own drawings' addresses, never another site's
     const drawing = line.match(DRAWING_LINE);
     if (drawing) {
+      const src = share ? `${drawing[2]}?share=${encodeURIComponent(share)}` : drawing[2];
       blocks.push(
         <figure key={key} className="my-3">
-          <a href={drawing[2]} target="_blank" rel="noopener">
-            <img src={drawing[2]} alt={drawing[1]} loading="lazy" className="max-h-[512px] w-auto max-w-full rounded-xl border border-line" />
+          <a href={src} target="_blank" rel="noopener">
+            <img src={src} alt={drawing[1]} loading="lazy" className="max-h-[512px] w-auto max-w-full rounded-xl border border-line" />
           </a>
           <figcaption className="mt-1.5 flex gap-3 text-xs text-mist">
             <span className="min-w-0 truncate">{drawing[1]}</span>
-            <a href={drawing[2]} download className="shrink-0 underline hover:text-text">Download</a>
+            <a href={src} download className="shrink-0 underline hover:text-text">Download</a>
           </figcaption>
         </figure>,
       );

@@ -47,3 +47,7 @@ export async function keepDrawing(userId: string, chatId: string, prompt: string
 /** One of this person's drawings; nobody else's */
 export const getDrawing = (userId: string, id: string) =>
   db.get<Drawing>('SELECT id, type, image FROM drawings WHERE id = ? AND user_id = ?', id, userId);
+
+/** A drawing whoever asks may see: check that first (a shared chat's, lib/shares.ts) */
+export const drawingById = (id: string) =>
+  db.get<Drawing>('SELECT id, type, image FROM drawings WHERE id = ?', id);

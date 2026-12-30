@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { chooseMood, signOut } from '@/lib/actions';
 import { DRAWING_LINE, Markdown } from './markdown';
+import { ShareButton } from './share';
 import { Star } from './star';
 import { MicButton, ReadAloud } from './voice';
 
@@ -252,13 +253,16 @@ export function ChatApp({ phone, startMood, startChats, sees }: { phone: string;
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-line/60 px-4 py-3">
           <button className="text-mist md:hidden" onClick={() => setMenu(true)} aria-label="Chats">☰</button>
-          <div className="ml-auto flex rounded-xl border border-line p-1 text-sm" role="radiogroup" aria-label="Mood">
+          <div className="ml-auto flex items-center gap-2">
+          {chatId && <ShareButton chatId={chatId} disabled={busy} />}
+          <div className="flex rounded-xl border border-line p-1 text-sm" role="radiogroup" aria-label="Mood">
             {(['fun', 'straight'] as const).map(m => (
               <button key={m} role="radio" aria-checked={mood === m} onClick={() => switchMood(m)}
                 className={`rounded-lg px-3 py-1.5 capitalize ${mood === m ? 'bg-star font-semibold text-night' : 'text-mist hover:text-text'}`}>
                 {m === 'fun' ? '✦ Fun' : 'Straight'}
               </button>
             ))}
+          </div>
           </div>
         </header>
 
