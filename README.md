@@ -64,7 +64,23 @@ since everyone in one would share one person's chats.
 3. While developing (no public address): `npm run telegram -- poll http://localhost:3000` fetches
    messages and hands them to the app. It turns the webhook off; run `hook` again after.
 
-Still to come: WhatsApp, SMS and USSD.
+## USSD
+
+For phones without data: dial Kernova's code with Vesper's number and pick from a menu (Ghana news,
+world news, money, football, weather by city). USSD takes only digits and gives a step 8 seconds, so the
+call ends at once and the answer comes **by SMS** about a minute later: plain text, two parts at most,
+with the site it came from. It's also kept as a chat, for when they sign in on the web with that number.
+
+- Turn USSD on in the project's **USSD** tab on Kernova Cloud (Pro, Always on), and SMS in **Messages**.
+  Kernova signs each step with `KERNOVA_APP_KEY`; [app/ussd/route.ts](app/ussd/route.ts) refuses the rest.
+- Each SMS costs message credit: a number gets 5 answers a day (`VESPER_USSD_A_DAY`) and everyone together
+  200 (`VESPER_USSD_SMS_A_DAY`).
+- While developing, without Kernova's keys, steps aren't signed and the SMS is printed in the log:
+  `curl -d "phoneNumber=%2B233240000001&text=3*1" http://localhost:3000/ussd`.
+
+There's no SMS channel for typed questions: Kernova Messages sends SMS but can't receive them yet.
+
+Still to come: WhatsApp.
 
 ## Run it
 
@@ -105,6 +121,7 @@ npx next build
   in the database ([lib/uses.ts](lib/uses.ts)) and served to their owner only.
 - [lib/telegram/](lib/telegram), [app/api/telegram/route.ts](app/api/telegram/route.ts): the Telegram channel. The
   webhook answers at once and handles the update after (`after()`), through the same agents and chats.
+- [lib/ussd.ts](lib/ussd.ts), [app/ussd/route.ts](app/ussd/route.ts): the USSD menu and the SMS answers.
 - [lib/memory.ts](lib/memory.ts): reads and deletes a person's memories through the agent server,
   checking they're theirs.
 

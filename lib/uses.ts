@@ -4,18 +4,24 @@
  */
 import { ago, db, newId, now } from './db';
 
-export type Use = 'listen' | 'speak' | 'draw';
+export type Use = 'listen' | 'speak' | 'draw' | 'ussd';
 
 const A_DAY: Record<Use, { env: string; standard: number; full: string }> = {
   listen: { env: 'VESPER_LISTENS_A_DAY', standard: 100, full: "That's all Vesper can listen to for you today. Type instead, or come back tomorrow." },
   speak: { env: 'VESPER_READS_A_DAY', standard: 100, full: "That's all Vesper can read aloud for you today. Come back tomorrow." },
   draw: { env: 'VESPER_DRAWINGS_A_DAY', standard: 10, full: "That's all the pictures Vesper can draw for you today. Come back tomorrow." },
+  // Each USSD answer is an SMS, paid from message credit
+  ussd: { env: 'VESPER_USSD_A_DAY', standard: 5, full: "That's all Vesper can answer by SMS for you today. Dial again tomorrow." },
 };
 
 export const usesADay = (use: Use) => Number(process.env[A_DAY[use].env]) || A_DAY[use].standard;
 
-/** Counts one use, or answers why not: the day's are used up */
-export async function takeUse(userId: string, use: Use): Promise<string | null> {
+/** Counts one use, or answers why not: the day's are used up (for this person, or, given, for everyone) */
+export async function takeUse(userId: string, use: Use, everyone?: { most: number; full: string }): Promise<string | null> {
+  if (everyone) {
+    const all = await db.get<{ n: number | string }>('SELECT COUNT(*) AS n FROM uses WHERE kind = ? AND created_at > ?', use, ago(24 * 60));
+    if (Number(all?.n) >= everyone.most) return everyone.full;
+  }
   const today = await db.get<{ n: number | string }>('SELECT COUNT(*) AS n FROM uses WHERE user_id = ? AND kind = ? AND created_at > ?', userId, use, ago(24 * 60));
   if (Number(today?.n) >= usesADay(use)) return A_DAY[use].full;
   await db.run('INSERT INTO uses (user_id, kind, created_at) VALUES (?, ?, ?)', userId, use, now());
