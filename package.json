@@ -10,7 +10,8 @@
     "start": "kernova start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "deploy": "kernova deploy"
+    "deploy": "kernova deploy",
+    "telegram": "node scripts/telegram.mjs"
   },
   "dependencies": {
     "@kernova/cli": "^1.12.0",

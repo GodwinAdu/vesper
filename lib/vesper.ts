@@ -25,8 +25,13 @@ export interface Question {
   memories: string;
   /** What a picture they sent with the question shows, as a vision model described it */
   picture?: string;
+  /** Where they asked: the web app (the default) or Telegram, which shows less */
+  channel?: Channel;
   now: Date;
 }
+
+export type Channel = 'web' | 'telegram';
+export const isChannel = (value: unknown): value is Channel => value === 'web' || value === 'telegram';
 
 export interface Abilities {
   model: (request: AgentModelRequest) => Promise<AgentModelReply>;
@@ -73,7 +78,10 @@ export const VOICES: Record<Mood, string> = {
 - Plain and short. No jokes, no small talk: the answer first, then only what helps.`,
 };
 
-export function instructions(q: Pick<Question, 'mood' | 'memories' | 'now'>): string {
+const WEB_NUMBERS = "- When numbers take many steps (a loan or savings schedule, a table of results, a simulation), don't work them out yourself: write a short JavaScript program in a \`\`\`js block that prints them with console.log, and tell them to press Run under it, instead of writing the numbers yourself. It runs in their browser, with no network, for 5 seconds at most.";
+const TELEGRAM_NUMBERS = "- They're on Telegram: no tables, and nothing to run. When numbers take many steps (a loan or savings schedule), work out the few that matter with calculate, and say the full table is on the web app.";
+
+export function instructions(q: Pick<Question, 'mood' | 'memories' | 'now' | 'channel'>): string {
   const today = q.now.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' });
   return [
     `You are Vesper, an assistant that knows what's happening now. It is ${today}.`,
@@ -82,7 +90,7 @@ export function instructions(q: Pick<Question, 'mood' | 'memories' | 'now'>): st
 - Answer in the person's language: English, French, Pidgin, Twi, or whatever they write.
 - Short by default: a few sentences or a short list. Longer only when they ask for detail.
 - Markdown is fine: **bold**, lists, \`code\`, code blocks. No tables wider than three columns, no headings in short answers.
-- When numbers take many steps (a loan or savings schedule, a table of results, a simulation), don't work them out yourself: write a short JavaScript program in a \`\`\`js block that prints them with console.log, and tell them to press Run under it, instead of writing the numbers yourself. It runs in their browser, with no network, for 5 seconds at most.
+${q.channel === 'telegram' ? TELEGRAM_NUMBERS : WEB_NUMBERS}
 - For anything that may have changed since your training (news, prices, scores, weather, who holds a job, release dates), search first. Don't answer from memory and then search.
 - After searching, cite what you used with its number in square brackets, like [1] or [2][3], right after the claim. Only cite numbers from your search results and pages. Don't write the links yourself: they're added under your answer.
 - If the results don't settle it, say so plainly. Never make up a fact, a quote, a number or a source.

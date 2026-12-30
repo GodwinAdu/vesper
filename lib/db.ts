@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS drawings (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL, chat_id TEXT NOT NULL, prompt TEXT NOT NULL, type TEXT NOT NULL,
   image TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS drawings_chat ON drawings (chat_id);
+CREATE TABLE IF NOT EXISTS telegram_links (
+  telegram_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, chat_id TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_updates (
+  update_id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
 `;
 
 /** Columns added after a table was first made: added to older databases when they open */
