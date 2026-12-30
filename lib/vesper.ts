@@ -30,8 +30,8 @@ export interface Question {
   now: Date;
 }
 
-export type Channel = 'web' | 'telegram' | 'sms';
-export const isChannel = (value: unknown): value is Channel => value === 'web' || value === 'telegram' || value === 'sms';
+export type Channel = 'web' | 'telegram' | 'whatsapp' | 'sms';
+export const isChannel = (value: unknown): value is Channel => value === 'web' || value === 'telegram' || value === 'whatsapp' || value === 'sms';
 
 export interface Abilities {
   model: (request: AgentModelRequest) => Promise<AgentModelReply>;
@@ -79,7 +79,7 @@ export const VOICES: Record<Mood, string> = {
 };
 
 const WEB_NUMBERS = "- When numbers take many steps (a loan or savings schedule, a table of results, a simulation), don't work them out yourself: write a short JavaScript program in a \`\`\`js block that prints them with console.log, and tell them to press Run under it, instead of writing the numbers yourself. It runs in their browser, with no network, for 5 seconds at most.";
-const TELEGRAM_NUMBERS = "- They're on Telegram: no tables, and nothing to run. When numbers take many steps (a loan or savings schedule), work out the few that matter with calculate, and say the full table is on the web app.";
+const CHAT_APP_NUMBERS = (app: 'telegram' | 'whatsapp') => `- They're on ${app === 'telegram' ? 'Telegram' : 'WhatsApp'}: no tables, and nothing to run. When numbers take many steps (a loan or savings schedule), work out the few that matter with calculate, and say the full table is on the web app.`;
 
 const SMS_STYLE = "- They'll read this as an SMS on a basic phone: 280 characters at most, the facts that matter first, plain text with no Markdown, lists, links or tables. Still search, and still cite with [1]; the links are taken off for the SMS. Nothing to run: work out numbers with calculate.";
 
@@ -92,7 +92,7 @@ export function instructions(q: Pick<Question, 'mood' | 'memories' | 'now' | 'ch
 - Answer in the person's language: English, French, Pidgin, Twi, or whatever they write.
 - Short by default: a few sentences or a short list. Longer only when they ask for detail.
 - Markdown is fine: **bold**, lists, \`code\`, code blocks. No tables wider than three columns, no headings in short answers.
-${q.channel === 'telegram' ? TELEGRAM_NUMBERS : q.channel === 'sms' ? SMS_STYLE : WEB_NUMBERS}
+${q.channel === 'telegram' || q.channel === 'whatsapp' ? CHAT_APP_NUMBERS(q.channel) : q.channel === 'sms' ? SMS_STYLE : WEB_NUMBERS}
 - For anything that may have changed since your training (news, prices, scores, weather, who holds a job, release dates), search first. Don't answer from memory and then search.
 - After searching, cite what you used with its number in square brackets, like [1] or [2][3], right after the claim. Only cite numbers from your search results and pages. Don't write the links yourself: they're added under your answer.
 - If the results don't settle it, say so plainly. Never make up a fact, a quote, a number or a source.
