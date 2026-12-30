@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { beginAnswer, ChatError, deleteChat, endAnswer, getMessages, listChats, titleOf } from '../lib/chats';
+import { beginAnswer, ChatError, deleteChat, endAnswer, getMessages, keepSeen, listChats, titleOf } from '../lib/chats';
 import { db } from '../lib/db';
 
 beforeEach(async () => {
@@ -17,6 +17,26 @@ describe('chats', () => {
     const next = await beginAnswer('u1', first.chat.id, 'And tomorrow?', 'straight');
     expect(next.created).toBe(false);
     expect(next.history).toEqual([{ role: 'user', content: 'What is the weather in Accra today?' }, { role: 'assistant', content: 'Sunny [1].' }]);
+  });
+
+  it('keeps a picture with its question, and what it showed for the next questions', async () => {
+    const thumb = 'data:image/jpeg;base64,AAAA';
+    const first = await beginAnswer('u1', undefined, "What's this?", 'fun', { picture: thumb });
+    await keepSeen(first.questionId, 'A red kente cloth');
+    await endAnswer(first.chat.id, 'Kente!', 'fun', false);
+    const next = await beginAnswer('u1', first.chat.id, 'Where is it made?', 'fun');
+    expect(next.history[0].content).toBe("What's this?\n[They sent a picture with this. It showed: A red kente cloth]");
+    const messages = await getMessages('u1', first.chat.id);
+    expect(messages?.[0]).toMatchObject({ picture: thumb, kind: 'answer' });
+    expect(messages?.[1].picture).toBeNull();
+  });
+
+  it('marks research, and holds the chat longer for it', async () => {
+    const { chat } = await beginAnswer('u1', undefined, 'Compare fees', 'fun', { kind: 'research' });
+    const held = await db.get<{ answering_until: string }>('SELECT answering_until FROM chats WHERE id = ?', chat.id);
+    expect(Date.parse(held!.answering_until) - Date.now()).toBeGreaterThan(300_000);
+    await endAnswer(chat.id, 'A report', 'fun', false, 'research');
+    expect((await getMessages('u1', chat.id))?.map(m => m.kind)).toEqual(['research', 'research']);
   });
 
   it('answers one question at a time in a chat', async () => {

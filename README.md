@@ -14,6 +14,9 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 | Remembers facts about each person, and forgets them on request | memory, kept per user |
 | Streams the answer and shows what it's doing ("Searching the web: …") | agent streaming and status events |
 | Signs people in with a code by SMS | Kernova Messages (`/otp/send`, `/otp/check`) |
+| Looks at pictures people send | free vision models (`free:vision`), in a second agent |
+| Deep research: several searches, the best pages, one cited report | a third agent with a longer time limit, and the same free tools |
+| Works out sums exactly | built-in `math-eval` tool |
 
 ## What's in phase 1
 
@@ -25,20 +28,30 @@ Next.js app with one Kernova agent, and Kernova does the hard parts.
 - Limits: 150 answers a day per person, 3 sign-in codes per 10 minutes per number, and at most 280
   SMS a day in all.
 
-Next phases add pictures, deep research, then Telegram, WhatsApp, SMS and USSD.
+## Phase 2
 
-## Voice and drawing
-
+- **Pictures:** 📷, or paste one. The browser makes it small, the `look` agent describes it, and Vesper
+  answers. The description is kept, so you can ask more about the picture. This needs a free key for a
+  provider with vision models; `GEMINI_API_KEY` (Google AI Studio) is the quickest. Without one, the
+  button doesn't show.
+- **Deep research:** switch it on under the box. In about 30 seconds, Vesper plans up to 4 searches,
+  reads 2 pages for each, and writes a short report with sources.
+- **Sums:** money, percentages and conversions are worked out with `math-eval`, not guessed.
+- **▶ Run** on JavaScript code blocks: the code runs in your own browser, walled off (no page, no
+  network, 5 seconds at most), never on Vesper's server. Vesper writes a program for long sums.
 - 🎤 **Ask by voice**: press, talk, press again. What you said goes in the box, to check before sending.
 - 🔊 **Read aloud** under every answer, without the sources, code or web addresses.
 - 🎨 **Draw**: switch it on, or start with `/draw`, and describe a picture. It's kept in the chat; only
   you can open it.
 
-They go through Kernova's model API on the agent server (`gateway: { models: true }`), with the app's
-own providers: listening needs `GROQ_API_KEY` or Cloudflare Workers AI, reading aloud needs Groq (with
-its voice model's terms accepted in the Groq console) or `GEMINI_API_KEY`, and drawing needs Cloudflare
-Workers AI (`CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). A button whose provider is missing goes
-away the first time it's pressed. Each person gets 100 recordings, 100 readings and 10 drawings a day.
+Voice and drawing go through Kernova's model API on the agent server (`gateway: { models: true }`), with
+the app's own providers: listening needs `GROQ_API_KEY` or Cloudflare Workers AI, reading aloud needs Groq
+(with its voice model's terms accepted in the Groq console) or `GEMINI_API_KEY`, and drawing needs
+Cloudflare Workers AI (`CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). A button whose provider is
+missing goes away the first time it's pressed. Each person gets 100 recordings, 100 readings and 10
+drawings a day.
+
+Still to come: Telegram, WhatsApp, SMS and USSD.
 
 ## Run it
 
@@ -65,6 +78,8 @@ npx next build
 ## How it's built
 
 - [agents/vesper.agent.ts](agents/vesper.agent.ts): the Kernova agent. It hands the request to `answer()`.
+- [agents/look.agent.ts](agents/look.agent.ts), [lib/look.ts](lib/look.ts): describes pictures.
+- [agents/research.agent.ts](agents/research.agent.ts), [lib/research.ts](lib/research.ts): deep research.
 - [lib/vesper.ts](lib/vesper.ts): the answering loop. It has the tools, the instructions, the citations,
   the fallback models and the search limit.
 - [app/api/chat/route.ts](app/api/chat/route.ts): the web app's chat route. It saves the chat, calls the

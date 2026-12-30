@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS chats (
 CREATE INDEX IF NOT EXISTS chats_user ON chats (user_id, updated_at);
 CREATE TABLE IF NOT EXISTS messages (
   seq {serial}, id TEXT NOT NULL UNIQUE, chat_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL,
-  mood TEXT NOT NULL DEFAULT '', failed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+  mood TEXT NOT NULL DEFAULT '', failed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+  picture TEXT, seen TEXT, kind TEXT NOT NULL DEFAULT 'answer');
 CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat_id, seq);
 CREATE TABLE IF NOT EXISTS codes (
   seq {serial}, phone TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
@@ -50,6 +51,12 @@ CREATE TABLE IF NOT EXISTS drawings (
 CREATE INDEX IF NOT EXISTS drawings_chat ON drawings (chat_id);
 `;
 
+/** Columns added after a table was first made: added to older databases when they open */
+const ADDED: Array<[table: string, column: string, type: string]> = [
+  ['messages', 'picture', 'TEXT'],
+  ['messages', 'seen', 'TEXT'],
+  ['messages', 'kind', "TEXT NOT NULL DEFAULT 'answer'"],
+];
 const schemaFor = (serial: string) => SCHEMA.replaceAll('{serial}', serial).split(';').map(s => s.trim()).filter(Boolean);
 
 function queries(all: (sql: string, values: unknown[]) => Promise<Row[]>, run: Queries['run']): Queries {
@@ -88,6 +95,7 @@ async function openPostgres(url: string): Promise<Db> {
     // The web app and the agent server can start together: one of them makes the tables
     await tx.all('SELECT pg_advisory_xact_lock(7203115)');
     for (const statement of schemaFor('SERIAL PRIMARY KEY')) await tx.run(statement);
+    for (const [table, column, type] of ADDED) await tx.run(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${type}`);
   });
   return { ...on(pool), transaction, close: () => pool.end() };
 }
@@ -99,6 +107,10 @@ async function openSqlite(path: string): Promise<Db> {
   file.pragma('busy_timeout = 5000');
   file.pragma('journal_mode = WAL');
   for (const statement of schemaFor('INTEGER PRIMARY KEY AUTOINCREMENT')) file.exec(statement);
+  for (const [table, column, type] of ADDED) {
+    const has = (file.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some(c => c.name === column);
+    if (!has) file.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
 
   // One connection: a query from elsewhere must not land in the middle of a transaction
   let last: Promise<unknown> = Promise.resolve();

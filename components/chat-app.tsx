@@ -7,8 +7,34 @@ import { Star } from './star';
 import { MicButton, ReadAloud } from './voice';
 
 type Mood = 'fun' | 'straight';
+type Kind = 'answer' | 'research';
 interface Chat { id: string; title: string; updated_at: string }
-interface Line { id: string; role: 'user' | 'assistant'; text: string; failed?: boolean }
+interface Line { id: string; role: 'user' | 'assistant'; text: string; failed?: boolean; picture?: string | null; kind?: Kind }
+interface Picture { image: string; thumb: string }
+
+/**
+ * A picture made small in the browser, as JPEG data URIs: one for Vesper to look at (at most 1024
+ * pixels a side) and a thumbnail to keep in the chat (at most 320)
+ */
+async function shrink(file: File): Promise<Picture> {
+  const bitmap = await createImageBitmap(file);
+  const at = (most: number, quality: number) => {
+    const scale = Math.min(1, most / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', quality);
+  };
+  const picture = { image: at(1024, 0.85), thumb: at(320, 0.7) };
+  bitmap.close();
+  return picture;
+}
+
+const RESEARCH_SUGGESTIONS = [
+  'Compare mobile money fees in Ghana: MTN MoMo, Telecel Cash and AT Money',
+  'What are the best-paying jobs in tech in Africa right now?',
+];
 
 const SUGGESTIONS = [
   "What's the biggest news in Ghana today?",
@@ -35,7 +61,7 @@ async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<
   }
 }
 
-export function ChatApp({ phone, startMood, startChats }: { phone: string; startMood: Mood; startChats: Chat[] }) {
+export function ChatApp({ phone, startMood, startChats, sees }: { phone: string; startMood: Mood; startChats: Chat[]; sees: boolean }) {
   const [chats, setChats] = useState(startChats);
   const [chatId, setChatId] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -45,6 +71,9 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [menu, setMenu] = useState(false);
+  const [kind, setKind] = useState<Kind>('answer');
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
   const [drawing, setDrawing] = useState(false);
   const [draws, setDraws] = useState(true);
   const stop = useRef<AbortController | null>(null);
@@ -67,8 +96,8 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
     if (!id) { setLines([]); input.current?.focus(); return; }
     const res = await fetch(`/api/chats/${id}`, { cache: 'no-store' });
     if (!res.ok) { setLines([]); setChatId(null); setError('That chat is gone.'); return; }
-    const data = await res.json() as { messages: Array<{ id: string; role: 'user' | 'assistant'; text: string; failed: number }> };
-    setLines(data.messages.map(m => ({ id: m.id, role: m.role, text: m.text, failed: Boolean(m.failed) })));
+    const data = await res.json() as { messages: Array<{ id: string; role: 'user' | 'assistant'; text: string; failed: number; picture: string | null; kind: Kind }> };
+    setLines(data.messages.map(m => ({ id: m.id, role: m.role, text: m.text, failed: Boolean(m.failed), picture: m.picture, kind: m.kind })));
   }, [busy]);
 
   // A chat in the address (?c=…) opens when the page does
@@ -113,17 +142,19 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
     }
   }
 
-  async function ask(question: string) {
-    const text = question.trim();
+  async function ask(question: string, as: Kind = kind) {
+    const sent = picture;
+    const text = question.trim() || (sent ? "What's in this picture?" : '');
     if (!text || busy) return;
     const draw = text.match(/^\/draw\s+([\s\S]+)/i);
-    if (drawing || draw) return drawPicture(draw ? draw[1].trim() : text);
+    if ((drawing || draw) && !sent) return drawPicture(draw ? draw[1].trim() : text);
     setDraft('');
+    setPicture(null);
     setError('');
     setBusy(true);
-    setStatus('Thinking');
+    setStatus(as === 'research' ? 'Starting the research' : 'Thinking');
     const answerId = `a${Date.now()}`;
-    setLines(l => [...l, { id: `q${Date.now()}`, role: 'user', text }, { id: answerId, role: 'assistant', text: '' }]);
+    setLines(l => [...l, { id: `q${Date.now()}`, role: 'user', text, picture: sent?.thumb, kind: as }, { id: answerId, role: 'assistant', text: '', kind: as }]);
     const write = (change: (line: Line) => Line) => setLines(l => l.map(line => (line.id === answerId ? change(line) : line)));
     const controller = new AbortController();
     stop.current = controller;
@@ -131,7 +162,7 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chatId, text, mood }),
+        body: JSON.stringify({ chatId, text, mood, kind: as, ...(sent && { image: sent.image, thumb: sent.thumb }) }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -165,6 +196,17 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
     if (res.ok || res.status === 404) {
       setChats(c => c.filter(chat => chat.id !== id));
       if (id === chatId) void open(null);
+    }
+  }
+
+  async function choosePicture(file: File | undefined) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type)) { setError('Choose a photo or a picture.'); return; }
+    try {
+      setPicture(await shrink(file));
+      input.current?.focus();
+    } catch {
+      setError("That picture couldn't be opened here. Try a JPEG or PNG.");
     }
   }
 
@@ -226,9 +268,13 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
               <div className="mt-[12vh] text-center">
                 <Star className="mx-auto size-12 text-star twinkle" />
                 <h1 className="mt-4 text-3xl font-semibold">What's on your mind?</h1>
-                <p className="mt-2 text-mist">I read the web as we talk, and show you where I read it.</p>
+                <p className="mt-2 text-mist">
+                  {kind === 'research'
+                    ? 'Deep research: I plan a few searches, read the best pages, and write you a short report with sources.'
+                    : 'I read the web as we talk, and show you where I read it.'}
+                </p>
                 <div className="mt-8 grid gap-2 sm:grid-cols-2">
-                  {SUGGESTIONS.map(s => (
+                  {(kind === 'research' ? RESEARCH_SUGGESTIONS : SUGGESTIONS).map(s => (
                     <button key={s} onClick={() => ask(s)} className="rounded-xl border border-line bg-dusk/60 px-4 py-3 text-left text-sm hover:border-star/50 hover:bg-haze">{s}</button>
                   ))}
                 </div>
@@ -238,7 +284,16 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
               {lines.map(line => (
                 <li key={line.id} className={line.role === 'user' ? 'flex justify-end' : 'flex gap-3'}>
                   {line.role === 'user'
-                    ? <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-haze px-4 py-2.5">{line.text}</p>
+                    ? (
+                      <div className="flex max-w-[85%] flex-col items-end gap-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a data URI the browser made */}
+                        {line.picture && <img src={line.picture} alt="The picture sent" className="max-h-56 rounded-xl border border-line object-contain" />}
+                        <p className="whitespace-pre-wrap rounded-2xl rounded-br-md bg-haze px-4 py-2.5">
+                          {line.kind === 'research' && <span className="mr-1.5 rounded bg-star/15 px-1.5 py-0.5 text-xs font-semibold text-star">Research</span>}
+                          {line.text}
+                        </p>
+                      </div>
+                    )
                     : (
                       <>
                         <Star className="mt-1 size-5 shrink-0 text-star" />
@@ -263,8 +318,31 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
         </div>
 
         <form onSubmit={submit} className="mx-auto w-full max-w-3xl px-4 pb-4">
+          {picture && (
+            <div className="mb-2 flex items-center gap-3 rounded-xl border border-line bg-dusk/60 p-2 text-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a data URI the browser made */}
+              <img src={picture.thumb} alt="The picture to send" className="size-14 rounded-lg object-cover" />
+              <span className="flex-1 text-mist">Vesper will look at this picture.</span>
+              <button type="button" className="px-2 text-mist hover:text-bad" onClick={() => setPicture(null)} aria-label="Remove the picture">✕</button>
+            </div>
+          )}
+          <div className="mb-2 flex items-center gap-2 text-sm">
+            <button type="button" role="switch" aria-checked={kind === 'research'} disabled={busy}
+              onClick={() => setKind(k => (k === 'research' ? 'answer' : 'research'))}
+              className={`rounded-full border px-3 py-1 ${kind === 'research' ? 'border-star bg-star/15 text-star' : 'border-line text-mist hover:text-text'}`}>
+              ✦ Deep research{kind === 'research' ? ': on' : ''}
+            </button>
+            {kind === 'research' && <span className="text-xs text-mist">About a minute: several searches and pages.</span>}
+          </div>
           <div className="flex items-end gap-2 rounded-2xl border border-line bg-dusk p-2 focus-within:border-star/60">
-            <textarea ref={input} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onKey} rows={1} maxLength={4000}
+            {sees && (
+              <>
+                <input ref={chooser} type="file" accept="image/*" className="hidden" onChange={e => { void choosePicture(e.target.files?.[0]); e.target.value = ''; }} />
+                <button type="button" className="px-2 py-2.5 text-mist hover:text-star" onClick={() => chooser.current?.click()} disabled={busy} aria-label="Add a picture" title="Add a picture">📷</button>
+              </>
+            )}
+            <textarea ref={input} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onKey} rows={1}
+              onPaste={e => { const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/')); if (sees && file) { e.preventDefault(); void choosePicture(file); } }} maxLength={4000}
               placeholder={drawing ? 'Describe a picture' : 'Ask anything'} aria-label={drawing ? 'The picture to draw' : 'Your question'}
               className="max-h-48 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 outline-none placeholder:text-mist/60" style={{ fieldSizing: 'content' } as React.CSSProperties} autoFocus />
             {draws && (
@@ -275,7 +353,7 @@ export function ChatApp({ phone, startMood, startChats }: { phone: string; start
               onText={text => { setDraft(d => (d.trim() ? `${d.trimEnd()} ${text}` : text)); input.current?.focus(); }} />
             {busy
               ? <button type="button" className="button-quiet" onClick={() => stop.current?.abort()}>■ Stop</button>
-              : <button className="button" disabled={!draft.trim()} aria-label={drawing ? 'Draw' : 'Send'}>{drawing ? 'Draw' : 'Send'}</button>}
+              : <button className="button" disabled={!draft.trim() && !picture} aria-label={drawing && !picture ? 'Draw' : 'Send'}>{drawing && !picture ? 'Draw' : 'Send'}</button>}
           </div>
           <p className="mt-2 text-center text-xs text-mist/70">Vesper can be wrong. Check the sources for anything important.</p>
         </form>

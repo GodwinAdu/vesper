@@ -32,7 +32,7 @@ describe('answering', () => {
     expect(await answer(q('hi'), r.can)).toBe('Hello! What can I do for you?');
     expect(r.said.join('')).toBe('Hello! What can I do for you?');
     expect(r.seen[0].messages.at(-1)).toEqual({ role: 'user', content: 'hi' });
-    expect(r.seen[0].tools.map((t: { name: string }) => t.name)).toEqual(['web-search', 'web-read', 'remember']);
+    expect(r.seen[0].tools.map((t: { name: string }) => t.name)).toEqual(['web-search', 'web-read', 'calculate', 'remember']);
   });
 
   it('searches, numbers the results, and lists only the cited sources under the answer', async () => {
@@ -95,7 +95,7 @@ describe('answering', () => {
     });
     expect(await answer(q('x'), r.can)).toContain('Done [1].');
     expect(r.used).toHaveLength(3);
-    expect(r.seen[3].tools.map((t: { name: string }) => t.name)).toEqual(['web-read', 'remember']);
+    expect(r.seen[3].tools.map((t: { name: string }) => t.name)).toEqual(['web-read', 'calculate', 'remember']);
     expect(r.seen[4].messages.at(-1).content).toContain('No more searching');
     const last = r.seen[5];
     expect(last.tools).toBeUndefined();
@@ -118,6 +118,17 @@ describe('answering', () => {
 
     r.can.model = async () => { throw new Error('down'); };
     await expect(answer(q('x'), r.can)).rejects.toThrow('down');
+  });
+
+  it('works out sums with math-eval, and sends what a picture showed with the question', async () => {
+    const r = rig([
+      { content: '', toolCalls: [{ id: 't1', name: 'calculate', arguments: { expression: '2500 * 1.1' } }] },
+      { content: 'GH₵2,750.' },
+    ], { 'math-eval': p => ({ expression: p.expression, result: 2750 }) });
+    expect(await answer(q('10% more on 2500?', { picture: 'A receipt for GH₵2,500' }), r.can)).toBe('GH₵2,750.');
+    expect(r.used).toEqual([['math-eval', { expression: '2500 * 1.1' }]]);
+    expect(r.seen[1].messages.at(-1).content).toBe('2500 * 1.1 = 2750');
+    expect(r.seen[0].messages.at(-1).content).toContain('[They sent a picture with this. What it shows, as described by Vesper\'s eyes: A receipt for GH₵2,500]');
   });
 
   it("doesn't try again once part of the step was shown", async () => {
